@@ -56,6 +56,37 @@
       </div>
     </div>
 
+    <!-- Future 5-10d Scenario Card -->
+    <div id="scenarioCard" class="card p-4 md:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <div class="text-xs uppercase tracking-wider text-gray-400">未來 5～10 日情境判讀（盤後籌碼 × 風控規則）</div>
+          <div id="scenarioHeadline" class="text-base md:text-lg font-bold text-white mt-0.5">計算中...</div>
+        </div>
+        <span id="scenarioBadge" class="inline-flex items-center self-start sm:self-center text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          --
+        </span>
+      </div>
+      <p id="scenarioSummary" class="text-xs md:text-sm text-gray-300"></p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+        <div class="bg-gray-900/70 border border-gray-800 rounded-lg p-3">
+          <div class="font-semibold text-emerald-400 mb-1">轉多確認</div>
+          <div id="condBull" class="text-gray-300">--</div>
+        </div>
+        <div class="bg-gray-900/70 border border-gray-800 rounded-lg p-3">
+          <div class="font-semibold text-amber-400 mb-1">維持盤整</div>
+          <div id="condRange" class="text-gray-300">--</div>
+        </div>
+        <div class="bg-gray-900/70 border border-gray-800 rounded-lg p-3">
+          <div class="font-semibold text-rose-400 mb-1">轉空升溫</div>
+          <div id="condBear" class="text-gray-300">--</div>
+        </div>
+      </div>
+      <div id="scenarioFootnote" class="text-[11px] text-gray-400">
+        依歷史回測與規則產出之情境推演，非下單建議；結算倒數 L2/L3 或選擇權 N/A 時降低權重。
+      </div>
+    </div>
+
     <!-- Core Metrics Grid -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
       <div class="card p-4">
@@ -211,6 +242,71 @@
       }
     }
 
+    function renderScenarioCard(d, defenseVal) {
+      const headlineEl = document.getElementById('scenarioHeadline');
+      const badgeEl = document.getElementById('scenarioBadge');
+      const summaryEl = document.getElementById('scenarioSummary');
+      const condBullEl = document.getElementById('condBull');
+      const condRangeEl = document.getElementById('condRange');
+      const condBearEl = document.getElementById('condBear');
+      const noteEl = document.getElementById('scenarioFootnote');
+
+      const broken = d.taiex_close < defenseVal;
+      const spotPos = Number(d.foreign_spot_5d) > 0;
+      const zone = d.short_zone;
+      const sc = d.settlement_countdown || {};
+      const oh = d.options_helper || {};
+      const level = sc.window_level || 'L0';
+      const defText = fmtNum(defenseVal);
+
+      condBullEl.textContent = `收盤重站並守穩 ${defText} 上方，且外資 5 日現貨維持買超。`;
+      condRangeEl.textContent = `在 ${defText} 附近拉鋸、現貨未轉賣且真實淨空差 < 10,000 口（以減碼／等訊號為主）。`;
+      condBearEl.textContent = `跌破前波支撐且現貨轉賣，或真實淨空差升至 10,000～18,000 口以上。`;
+
+      let headline = '';
+      let badge = '';
+      let badgeClass = '';
+      let summary = '';
+
+      if (zone === 'danger') {
+        headline = '主劇本：偏空防禦／嚴控曝險';
+        badge = '偏空風險';
+        badgeClass = 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        summary = '真實淨空差已突破 18,000 口高風險線，未來 5～10 日先以控制部位、防範波段回檔為主。';
+      } else if (broken && spotPos && zone === 'safe') {
+        headline = '主劇本：盤整偏弱／防禦觀望';
+        badge = '衝突盤・先守線';
+        badgeClass = 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        summary = `收盤跌破防守線（${defText}）否決追多，但外資 5 日現貨仍買超且淨空差在安全區，暫不直接斷定走空。`;
+      } else if (!broken && spotPos && zone === 'safe') {
+        headline = '主劇本：偏多震盪／拉回找買點';
+        badge = '偏多對齊';
+        badgeClass = 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        summary = `守穩防守線（${defText}）且籌碼偏多，未來 5～10 日維持多方架構，但仍須依停損紀律控管槓桿。`;
+      } else if (!spotPos) {
+        headline = '主劇本：區間盤整／等待買盤回流';
+        badge = '現貨轉弱';
+        badgeClass = 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        summary = '外資近 5 日現貨未站穩買超，追高勝率下降，先看支撐承接力道。';
+      } else {
+        headline = '主劇本：震盪警戒／逢高減碼';
+        badge = '警戒區';
+        badgeClass = 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        summary = '真實淨空差已進入 10,000～18,000 口警戒區，未來 5～10 日留意籌碼鬆動與回檔風險。';
+      }
+
+      headlineEl.textContent = headline;
+      badgeEl.textContent = badge;
+      badgeEl.className = `inline-flex items-center self-start sm:self-center text-xs font-semibold px-2.5 py-1 rounded-full border ${badgeClass}`;
+      summaryEl.textContent = summary;
+
+      const extraNotes = [];
+      if (level === 'L2' || level === 'L3') extraNotes.push(`結算窗 ${level} 留意轉倉雜訊`);
+      if (!oh.label || oh.status === 'unavailable') extraNotes.push('選擇權輔助 N/A 權重降低');
+      const baseNote = '依歷史回測與規則產出之情境推演，非下單建議';
+      noteEl.textContent = extraNotes.length ? `${baseNote}；${extraNotes.join('、')}。` : `${baseNote}。`;
+    }
+
     function renderDashboard() {
       if (!globalData) return;
       const d = globalData;
@@ -295,6 +391,8 @@
         titleEl.className = 'text-lg md:text-xl font-bold mt-0.5 text-amber-400';
         descEl.textContent = '現貨雖偏多，但真實淨空差已進入 10,000～18,000 口警戒區，建議減碼因應。';
       }
+
+      renderScenarioCard(d, defenseVal);
     }
 
     function setHorizon(h) {
