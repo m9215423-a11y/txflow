@@ -1,0 +1,34 @@
+{
+  "updated_at": "2026-12-25 17:31:16",
+  "data_date": "2026-12-24",
+  "taiex_close": 38040.02,
+  "foreign_spot_1d": 253.0,
+  "foreign_spot_5d": 912.56,
+  "foreign_tx_oi": -99484,
+  "trust_tx_oi": 98617,
+  "real_net_short": 867,
+  "short_zone": "safe",
+  "backtest": {
+    "5d": {
+      "samples": 264,
+      "long_win_rate": 68.2,
+      "short_win_rate": 31.8,
+      "avg_win_pct": 2.19,
+      "avg_loss_pct": -1.91
+    },
+    "10d": {
+      "samples": 264,
+      "long_win_rate": 76.1,
+      "short_win_rate": 23.9,
+      "avg_win_pct": 3.4,
+      "avg_loss_pct": -2.25
+    },
+    "20d": {
+      "samples": 262,
+      "long_win_rate": 82.1,
+      "short_win_rate": 17.9,
+      "avg_win_pct": 5.88,
+      "avg_loss_pct": -5.3
+    }
+  }
+}
