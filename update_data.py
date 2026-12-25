@@ -22,10 +22,11 @@ def main():
 
     # 3. 抓取台指期三大法人未平倉 (TX)
     fut_df = api.taiwan_futures_institutional_investors(futures_id="TX", start_date=start_date, end_date=end_date)
-    fut_df["net_oi"] = fut_df["open_interest_balance_lot"]
+    # 淨未平倉口數 = 多方未平倉口數 - 空方未平倉口數
+    fut_df["net_oi"] = fut_df["long_open_interest_balance_volume"] - fut_df["short_open_interest_balance_volume"]
     
-    f_tx = fut_df[fut_df["institutional_investors"] == "外資"][["date", "net_oi"]].rename(columns={"net_oi": "foreign_tx_oi"})
-    t_tx = fut_df[fut_df["institutional_investors"] == "投信"][["date", "net_oi"]].rename(columns={"net_oi": "trust_tx_oi"})
+    f_tx = fut_df[fut_df["institutional_investors"].str.contains("外資", na=False)][["date", "net_oi"]].rename(columns={"net_oi": "foreign_tx_oi"})
+    t_tx = fut_df[fut_df["institutional_investors"].str.contains("投信", na=False)][["date", "net_oi"]].rename(columns={"net_oi": "trust_tx_oi"})
 
     # 4. 合併資料並計算核心指標
     df = taiex.merge(foreign_spot, on="date", how="inner")
