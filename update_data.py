@@ -79,7 +79,6 @@ def compute_settlement_info(ref_date_str: str, cfg: dict):
             est = estimate_third_wednesday(y, m)
         next_settlement = est
 
-    # 計算剩餘交易日（排除六日與 market_holidays）
     trading_days = 0
     cursor = ref_date
     while cursor < next_settlement:
@@ -175,6 +174,76 @@ def compute_dual_investor_alignment(df: pd.DataFrame, threshold: int, trading_da
         "rollover_note": rollover_note
     }
 
+def fetch_foreign_options_summary(api: DataLoader, target_date: str) -> dict:
+    """獨立容錯抓取外資台指選擇權未平倉輔助摘要；失敗時回傳 N/A 不中斷主鏈。"""
+    fallback = {
+        "status": "unavailable",
+        "source_date": None,
+        "bias": "N/A",
+        "label": "N/A（尚未取得或欄位受限）",
+        "call_net_oi": None,
+        "put_net_oi": None
+    }
+    try:
+        start_dt = (datetime.strptime(target_date, "%Y-%m-%d") - timedelta(days=7)).strftime("%Y-%m-%d")
+        if not hasattr(api, "taiwan_option_institutional_investors"):
+            return fallback
+
+        opt_df = api.taiwan_option_institutional_investors(start_date=start_dt, end_date=target_date)
+        if opt_df is None or opt_df.empty:
+            return fallback
+
+        # 篩選 TXO / 台指選擇權（若無此欄則保留全部）
+        for col in ["option_id", "futures_id", "contract_id"]:
+            if col in opt_df.columns:
+                sub = opt_df[opt_df[col].astype(str).str.contains("TXO", na=False)]
+                if not sub.empty:
+                    opt_df = sub
+                break
+
+        # 篩選外資
+        inst_col = next((c for c in ["institutional_investors", "name"] if c in opt_df.columns), None)
+        if not inst_col:
+            return fallback
+        opt_df = opt_df[opt_df[inst_col].astype(str).str.contains("外資|Foreign", case=False, na=False)]
+        if opt_df.empty:
+            return fallback
+
+        # 找多空未平倉欄位
+        long_col = next((c for c in ["long_open_interest_balance_volume", "open_interest_long"] if c in opt_df.columns), None)
+        short_col = next((c for c in ["short_open_interest_balance_volume", "open_interest_short"] if c in opt_df.columns), None)
+        cp_col = next((c for c in ["call_put", "option_type", "type"] if c in opt_df.columns), None)
+        if not long_col or not short_col or not cp_col or "date" not in opt_df.columns:
+            return fallback
+
+        latest_dt = str(sorted(opt_df["date"].astype(str).unique())[-1])
+        day_df = opt_df[opt_df["date"].astype(str) == latest_dt].copy()
+        day_df["net_oi"] = day_df[long_col] - day_df[short_col]
+
+        call_net = int(day_df[day_df[cp_col].astype(str).str.upper().str.startswith("C")]["net_oi"].sum())
+        put_net = int(day_df[day_df[cp_col].astype(str).str.upper().str.startswith("P")]["net_oi"].sum())
+
+        # 簡單直覺方向：Call 淨額正、Put 淨額負（或淨額偏多）偏多；反之偏空
+        score = call_net - put_net
+        if score > 2000:
+            bias, label = "bullish", f"偏多 (Call {call_net:+,} / Put {put_net:+,})"
+        elif score < -2000:
+            bias, label = "bearish", f"偏空 (Call {call_net:+,} / Put {put_net:+,})"
+        else:
+            bias, label = "neutral", f"中性 (Call {call_net:+,} / Put {put_net:+,})"
+
+        return {
+            "status": "ok",
+            "source_date": latest_dt,
+            "bias": bias,
+            "label": label,
+            "call_net_oi": call_net,
+            "put_net_oi": put_net
+        }
+    except Exception as e:
+        print("抓取選擇權輔助資料失敗（已安全降級為 N/A）:", e)
+        return fallback
+
 def main():
     cfg = load_calendar_config()
     threshold = int(cfg.get("alignment_threshold", 1500))
@@ -183,24 +252,20 @@ def main():
     end_date = datetime.now().strftime("%Y-%m-%d")
     start_date = (datetime.now() - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
 
-    # 1. 抓取大盤加權指數 (TAIEX)
     taiex_df = api.taiwan_stock_daily(stock_id="TAIEX", start_date=start_date, end_date=end_date)
     taiex = taiex_df[["date", "close"]].rename(columns={"close": "taiex_close"})
 
-    # 2. 抓取三大法人現貨買賣超 (外資)
     inst_df = api.taiwan_stock_institutional_investors_total(start_date=start_date, end_date=end_date)
     foreign_spot = inst_df[inst_df["name"] == "Foreign_Investor"].copy()
     foreign_spot["foreign_spot_billion"] = (foreign_spot["buy"] - foreign_spot["sell"]) / 1e8
     foreign_spot = foreign_spot[["date", "foreign_spot_billion"]]
 
-    # 3. 抓取台指期三大法人未平倉 (TX)
     fut_df = api.taiwan_futures_institutional_investors(futures_id="TX", start_date=start_date, end_date=end_date)
     fut_df["net_oi"] = fut_df["long_open_interest_balance_volume"] - fut_df["short_open_interest_balance_volume"]
 
     f_tx = fut_df[fut_df["institutional_investors"].str.contains("外資", na=False)][["date", "net_oi"]].rename(columns={"net_oi": "foreign_tx_oi"})
     t_tx = fut_df[fut_df["institutional_investors"].str.contains("投信", na=False)][["date", "net_oi"]].rename(columns={"net_oi": "trust_tx_oi"})
 
-    # 4. 合併資料並計算核心指標
     df = taiex.merge(foreign_spot, on="date", how="inner")
     df = df.merge(f_tx, on="date", how="inner")
     df = df.merge(t_tx, on="date", how="inner")
@@ -221,8 +286,8 @@ def main():
         threshold=threshold,
         trading_days_to_settlement=settlement_countdown["remaining_trading_days"]
     )
+    options_helper = fetch_foreign_options_summary(api, data_date)
 
-    # 5. 歷史條件勝率回測
     spot_bullish = latest["spot_5d"] > 0
     if latest["real_net_short"] < 10000:
         short_zone = "safe"
@@ -256,7 +321,6 @@ def main():
         else:
             backtest[f"{h}d"] = {"samples": 0, "long_win_rate": 50.0, "short_win_rate": 50.0, "avg_win_pct": 0.0, "avg_loss_pct": 0.0}
 
-    # 6. 輸出 data.json
     close_price = round(float(latest["taiex_close"]), 2)
     spot_1d = round(float(latest["foreign_spot_billion"]), 2)
     spot_5d = round(float(latest["spot_5d"]), 2)
@@ -275,13 +339,13 @@ def main():
         "calendar_status": calendar_status,
         "settlement_countdown": settlement_countdown,
         "dual_investor_alignment": alignment,
+        "options_helper": options_helper,
         "backtest": backtest
     }
 
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
 
-    # 7. 組合綜合訊號定調並發送 Telegram 重點提示
     if close_price < DEFENSE_LINE:
         signal_title = "⚠️ 觸發防守認錯線：建議停損／觀望"
         signal_desc = f"收盤價 ({close_price:,.0f}) 已跌破自訂防守位 ({DEFENSE_LINE:,})，依風控紀律強制降級做多訊號。"
@@ -314,6 +378,9 @@ def main():
         extra_lines.append(
             f"• 結算倒數：距 {sc['settlement_date']} 剩 {sc['remaining_trading_days']} 交易日 ({sc['window_level']})"
         )
+
+    opt_label = options_helper.get("label", "N/A") if isinstance(options_helper, dict) else "N/A"
+    extra_lines.append(f"• 選擇權輔助：{opt_label}")
 
     if calendar_status["warning"]:
         extra_lines.append(f"• 行事曆提醒：{calendar_status['warning']}")
