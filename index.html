@@ -27,6 +27,13 @@
           <span class="mx-2">|</span>
           最後自動更新：<span id="updatedAt" class="text-gray-200">--</span>
         </p>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <span id="settlementBadge" class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            結算倒數：讀取中...
+          </span>
+          <span id="calendarWarningBadge" class="hidden inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          </span>
+        </div>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="loadData()" class="px-3 py-1.5 text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg border border-gray-700 transition">
@@ -70,6 +77,7 @@
         <div class="text-xs text-gray-400">期貨未平倉對照</div>
         <div class="text-sm font-semibold text-gray-200 mt-1.5">外資：<span id="foreignOi">--</span> 口</div>
         <div class="text-sm font-semibold text-gray-200 mt-0.5">投信：<span id="trustOi">--</span> 口</div>
+        <div id="alignmentBadge" class="hidden text-xs mt-2 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30"></div>
       </div>
     </div>
 
@@ -125,6 +133,7 @@
       <div class="font-semibold text-gray-300">核心風控紀律提醒：</div>
       <p>• <strong>真實淨空差警戒線</strong>：小於 10,000 口為安全區（多為 ETF 對作盤）；10,000～18,000 口為警戒區；<strong>突破 18,000 口</strong>進入歷史大跌高風險區。</p>
       <p>• <strong>認錯安全網</strong>：上方「自訂防守認錯線」會自動儲存在你的瀏覽器中。一旦收盤跌破防守位，無論籌碼多好看，系統皆強制降級為停損／觀望。</p>
+      <p>• <strong>結算與共振提示</strong>：結算倒數依交易日計算（L2/L3 留意轉倉雜訊）；雙法人同向僅在達門檻時顯示，不覆蓋防守認錯線。</p>
     </div>
 
   </div>
@@ -139,7 +148,6 @@
 
     async function loadData() {
       try {
-        // 加上時間戳避免瀏覽器快取舊資料
         const res = await fetch(`./data.json?t=${Date.now()}`);
         if (!res.ok) throw new Error('無法讀取 data.json');
         globalData = await res.json();
@@ -147,6 +155,46 @@
       } catch (err) {
         document.getElementById('signalTitle').textContent = '資料讀取失敗';
         document.getElementById('signalDesc').textContent = '請確認 GitHub 專案根目錄已產出 data.json (' + err.message + ')';
+      }
+    }
+
+    function renderSettlementAndAlignment(d) {
+      const badge = document.getElementById('settlementBadge');
+      const warnBadge = document.getElementById('calendarWarningBadge');
+      const alignBadge = document.getElementById('alignmentBadge');
+
+      const sc = d.settlement_countdown;
+      if (sc && sc.settlement_date) {
+        const level = sc.window_level || '';
+        const days = sc.remaining_trading_days ?? '--';
+        badge.textContent = `結算倒數：${sc.settlement_date} 剩 ${days} 交易日 (${level})`;
+        if (level === 'L2' || level === 'L3') {
+          badge.className = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium';
+        } else if (level === 'L1') {
+          badge.className = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium';
+        } else {
+          badge.className = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+        }
+      } else {
+        badge.textContent = '結算倒數：未提供';
+        badge.className = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+      }
+
+      const cs = d.calendar_status;
+      if (cs && cs.warning) {
+        warnBadge.textContent = `行事曆提醒：${cs.warning}`;
+        warnBadge.classList.remove('hidden');
+      } else {
+        warnBadge.classList.add('hidden');
+      }
+
+      const al = d.dual_investor_alignment;
+      if (al && (al.streak_days || 0) >= 1) {
+        const rollover = al.rollover_note ? ' · 留意轉倉' : '';
+        alignBadge.textContent = `${al.label}${rollover}`;
+        alignBadge.classList.remove('hidden');
+      } else {
+        alignBadge.classList.add('hidden');
       }
     }
 
@@ -158,7 +206,8 @@
       document.getElementById('updatedAt').textContent = d.updated_at + ' (UTC)';
       document.getElementById('taiexClose').textContent = fmtNum(d.taiex_close, 2);
 
-      // 現貨
+      renderSettlementAndAlignment(d);
+
       const spot5El = document.getElementById('spot5d');
       spot5El.textContent = (d.foreign_spot_5d >= 0 ? '+' : '') + fmtNum(d.foreign_spot_5d, 1) + ' 億';
       spot5El.className = `text-xl md:text-2xl font-bold mt-1 ${d.foreign_spot_5d >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
@@ -167,7 +216,6 @@
       spot1El.textContent = (d.foreign_spot_1d >= 0 ? '+' : '') + fmtNum(d.foreign_spot_1d, 1) + ' 億';
       spot1El.className = d.foreign_spot_1d >= 0 ? 'text-emerald-400 font-medium' : 'text-rose-400 font-medium';
 
-      // 真實淨空差
       const rnsEl = document.getElementById('realNetShort');
       rnsEl.textContent = fmtNum(d.real_net_short) + ' 口';
       const badgeEl = document.getElementById('shortZoneBadge');
@@ -182,11 +230,9 @@
         badgeEl.innerHTML = '<span class="text-rose-500">⚠ 危險區 (&gt; 18,000 口)</span>';
       }
 
-      // 期貨未平倉
       document.getElementById('foreignOi').textContent = (d.foreign_tx_oi >= 0 ? '+' : '') + fmtNum(d.foreign_tx_oi);
       document.getElementById('trustOi').textContent = (d.trust_tx_oi >= 0 ? '+' : '') + fmtNum(d.trust_tx_oi);
 
-      // 初始化防守線 (從 localStorage 讀取，預設為收盤價往下 3%)
       const defenseInput = document.getElementById('defenseInput');
       const savedDefense = localStorage.getItem('txflow_defense_line');
       if (!defenseInput.value) {
