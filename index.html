@@ -78,6 +78,9 @@
         <div class="text-sm font-semibold text-gray-200 mt-1.5">外資：<span id="foreignOi">--</span> 口</div>
         <div class="text-sm font-semibold text-gray-200 mt-0.5">投信：<span id="trustOi">--</span> 口</div>
         <div id="alignmentBadge" class="hidden text-xs mt-2 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30"></div>
+        <div id="optionsHelperLine" class="text-[11px] text-gray-400 mt-2 border-t border-gray-800/80 pt-1.5">
+          選擇權輔助：N/A
+        </div>
       </div>
     </div>
 
@@ -195,6 +198,12 @@
         alignBadge.classList.remove('hidden');
       } else {
         alignBadge.classList.add('hidden');
+      }
+
+      const optEl = document.getElementById('optionsHelperLine');
+      if (optEl) {
+        const oh = d.options_helper;
+        optEl.textContent = `選擇權輔助：${(oh && oh.label) ? oh.label : 'N/A'}`;
       }
     }
 
