@@ -1,995 +1,274 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" class="dark">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台指期籌碼波段勝率儀表板 (TX Chip & Win-Rate Analyzer)</title>
-  <!-- Tailwind CSS CDN -->
+  <title>TXFlow 台指期籌碼波段勝率儀表板</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Chart.js CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <!-- Google Fonts: Inter & Noto Sans TC -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
-          },
-          colors: {
-            terminal: {
-              bg: '#0B1120',
-              card: '#111827',
-              border: '#1F2937',
-            }
-          }
-        }
-      }
-    }
-  </script>
   <style>
-    body {
-      background-color: #0B1120;
-      color: #F3F4F6;
-      -webkit-font-smoothing: antialiased;
-    }
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
-    /* Custom Range Slider */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: #1F2937;
-      height: 6px;
-      border-radius: 999px;
-      outline: none;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #38BDF8;
-      cursor: pointer;
-      border: 2px solid #0B1120;
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
-    }
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #0B1120;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #374151;
-      border-radius: 999px;
-    }
+    body { background-color: #0b1120; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .card { background-color: #111827; border: 1px solid #1f2937; border-radius: 0.75rem; }
+    .tab-active { background-color: #2563eb; color: #ffffff; }
+    .tab-inactive { background-color: #1f2937; color: #9ca3af; }
   </style>
 </head>
-<body class="min-h-screen overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
-
-  <!-- Toast Notification (Replaces alert) -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
-    <div class="bg-slate-800 border border-slate-700 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
-      <span id="toastIcon" class="text-emerald-400">✓</span>
-      <span id="toastMsg">已複製到剪貼簿</span>
-    </div>
-  </div>
-
-  <!-- Main Container -->
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
-
-    <!-- 1. Header & Status Bar -->
-    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-800">
-      <div class="space-y-1.5">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            台指期籌碼波段勝率儀表板
-          </h1>
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-sky-400 border border-slate-700">
-            TX Chip &amp; Win-Rate Analyzer
-          </span>
+<body class="min-h-screen p-4 md:p-6">
+  <div class="max-w-5xl mx-auto space-y-5">
+    
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-gray-800 pb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h1 class="text-xl md:text-2xl font-bold tracking-tight text-white">TXFlow 台指期籌碼勝率雷達</h1>
         </div>
-        <p class="text-xs sm:text-sm text-slate-400">
-          基於外資現貨流向 × 期貨真實淨空差 × 選擇權籌碼之條件回測系統
+        <p class="text-xs md:text-sm text-gray-400 mt-1">
+          資料日期：<span id="dataDate" class="text-gray-200 font-medium">載入中...</span>
+          <span class="mx-2">|</span>
+          最後自動更新：<span id="updatedAt" class="text-gray-200">--</span>
         </p>
       </div>
-
-      <div class="flex flex-wrap items-center gap-2.5">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          2026/12/22 盤後基準
-        </span>
-        <button id="toggleSimBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 text-xs sm:text-sm font-semibold transition cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
-          情境模擬器 (What-If)
-        </button>
-        <button id="openPyModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer">
-          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
-          Python 自動化腳本
+      <div class="flex items-center gap-2">
+        <button onclick="loadData()" class="px-3 py-1.5 text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg border border-gray-700 transition">
+          重新整理數據
         </button>
       </div>
     </header>
 
-    <!-- Main Verdict Banner -->
-    <section id="verdictBanner" class="rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-rose-950/50 via-slate-900 to-slate-900 border border-rose-500/30 shadow-lg transition-all duration-300">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="space-y-1.5">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">系統綜合研判訊號</span>
-            <span id="simActiveBadge" class="hidden px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30">模擬模式運行中</span>
-          </div>
-          <div class="flex flex-wrap items-baseline gap-3">
-            <h2 id="verdictTitle" class="text-2xl sm:text-3xl font-bold text-rose-400">
-              偏多看待・拉回找買點
-            </h2>
-            <span id="verdictScoreBadge" class="text-sm font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 tabular-nums">
-              綜合評分：78 / 100
-            </span>
-          </div>
-        </div>
-
-        <!-- Kill Switch Status -->
-        <div id="killSwitchBox" class="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-950/70 border border-slate-800">
-          <div id="killSwitchDot" class="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]"></div>
-          <div>
-            <div class="text-[11px] text-slate-400 font-medium">硬性風控閘門 (Kill Switch)</div>
-            <div id="killSwitchText" class="text-sm font-bold text-slate-100 tabular-nums">
-              關鍵防守位 38,244 點：守穩
-            </div>
-          </div>
-        </div>
+    <!-- Status Banner -->
+    <div id="statusBanner" class="card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <div class="text-xs uppercase tracking-wider text-gray-400">綜合籌碼訊號定調</div>
+        <div id="signalTitle" class="text-lg md:text-xl font-bold mt-0.5 text-white">分析中...</div>
+        <div id="signalDesc" class="text-xs md:text-sm text-gray-400 mt-1">正在讀取最新盤後籌碼與歷史回測結果</div>
       </div>
-    </section>
-
-    <!-- Interactive What-If Simulator Panel (Collapsible) -->
-    <section id="simulatorPanel" class="hidden rounded-2xl bg-slate-900 border border-sky-500/40 p-5 sm:p-6 shadow-xl space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-        <div>
-          <h3 class="text-base sm:text-lg font-bold text-sky-400 flex items-center gap-2">
-            情境模擬器 (What-If 壓力測試)
-          </h3>
-          <p class="text-xs text-slate-400 mt-0.5">拖曳下方滑桿，即時觀察籌碼變化對真實淨空差、歷史回測勝率與風控閘門的影響。</p>
-        </div>
-        <button id="resetSimBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition cursor-pointer">
-          重設為 12/22 基準
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        <!-- Slider 1: Foreign Spot 5D -->
-        <div class="space-y-2">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-slate-300">外資現貨 5 日累計 (億元)</span>
-            <span id="simSpotVal" class="font-bold text-rose-400 tabular-nums">+460 億</span>
-          </div>
-          <input id="simSpot" type="range" min="-1000" max="1000" step="10" value="460" class="w-full" />
-          <div class="flex justify-between text-[10px] text-slate-500"><span>-1000億 (大倒貨)</span><span>0</span><span>+1000億 (大買)</span></div>
-        </div>
-
-        <!-- Slider 2: Foreign Futures Net Short -->
-        <div class="space-y-2">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-slate-300">外資期貨淨空單 (口)</span>
-            <span id="simForeignShortVal" class="font-bold text-slate-200 tabular-nums">104,678 口</span>
-          </div>
-          <input id="simForeignShort" type="range" min="50000" max="130000" step="500" value="104678" class="w-full" />
-          <div class="flex justify-between text-[10px] text-slate-500"><span>50,000</span><span>90,000</span><span>130,000</span></div>
-        </div>
-
-        <!-- Slider 3: Trust Futures Net Long -->
-        <div class="space-y-2">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-slate-300">投信期貨淨多單 (口)</span>
-            <span id="simTrustLongVal" class="font-bold text-slate-200 tabular-nums">99,766 口</span>
-          </div>
-          <input id="simTrustLong" type="range" min="50000" max="120000" step="500" value="99766" class="w-full" />
-          <div class="flex justify-between text-[10px] text-slate-500"><span>50,000</span><span>85,000</span><span>120,000</span></div>
-        </div>
-
-        <!-- Slider 4: Spread -->
-        <div class="space-y-2">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-slate-300">期現貨正逆價差 (點)</span>
-            <span id="simSpreadVal" class="font-bold text-amber-400 tabular-nums">+371 點</span>
-          </div>
-          <input id="simSpread" type="range" min="-200" max="500" step="10" value="371" class="w-full" />
-          <div class="flex justify-between text-[10px] text-slate-500"><span>-200 (逆價差)</span><span>0</span><span>+500 (套利盤)</span></div>
-        </div>
-
-        <!-- Select 5: Options Direction -->
-        <div class="space-y-2">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-slate-300">外資選擇權結構</span>
-            <span id="simOpVal" class="font-bold text-rose-400">偏多</span>
-          </div>
-          <select id="simOp" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
-            <option value="bullish" selected>偏多（買權淨多 / 賣權淨空）</option>
-            <option value="neutral">中性（多空雙邊佈局互抵）</option>
-            <option value="bearish">偏空（買權縮水 / 賣權淨買大增）</option>
-          </select>
-        </div>
-
-        <!-- Slider 6: Index Close vs Kill Switch -->
-        <div class="space-y-2">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-slate-300">大盤收盤價 (防守線: 38,244)</span>
-            <span id="simCloseVal" class="font-bold text-rose-400 tabular-nums">39,120 點</span>
-          </div>
-          <input id="simClose" type="range" min="36500" max="41000" step="50" value="39120" class="w-full" />
-          <div class="flex justify-between text-[10px] text-slate-500"><span>36,500 (破線)</span><span>38,244</span><span>41,000</span></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. Win-Rate & Expectancy Engine -->
-    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base sm:text-lg font-bold text-white">做多 vs 做空 歷史條件勝率估算</h3>
-          <p id="bucketDesc" class="text-xs sm:text-sm text-slate-400 mt-0.5">
-            當前符合狀態：<span class="text-sky-400 font-semibold">狀態 A（現貨5日買超 + 真實淨空差 &lt; 10,000 + 選擇權偏多）</span>
-          </p>
-        </div>
-
-        <!-- Horizon Tabs -->
-        <div class="inline-flex p-1 rounded-xl bg-slate-950 border border-slate-800 self-start sm:self-auto">
-          <button type="button" data-horizon="5" class="horizon-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">未來 5 交易日</button>
-          <button type="button" data-horizon="10" class="horizon-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white shadow transition cursor-pointer">未來 10 交易日</button>
-          <button type="button" data-horizon="20" class="horizon-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">未來 20 交易日</button>
-        </div>
-      </div>
-
-      <!-- Visual Comparison Bar -->
-      <div class="space-y-2">
-        <div class="flex justify-between text-xs font-bold">
-          <span class="text-rose-400">做多勝率 <span id="barLongPct" class="tabular-nums">69.0%</span></span>
-          <span class="text-emerald-400">做空勝率 <span id="barShortPct" class="tabular-nums">31.0%</span></span>
-        </div>
-        <div class="w-full h-4 rounded-full bg-slate-950 overflow-hidden flex border border-slate-800">
-          <div id="barLongFill" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-500" style="width: 69%;"></div>
-          <div id="barShortFill" class="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all duration-500" style="width: 31%;"></div>
-        </div>
-      </div>
-
-      <!-- KPI Readouts -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Long KPI -->
-        <div class="rounded-xl bg-slate-950/60 border border-rose-500/20 p-4 space-y-1.5">
-          <div class="text-xs font-medium text-slate-400">做多勝率估算 (Long)</div>
-          <div id="kpiLongWin" class="text-3xl font-bold text-rose-500 tabular-nums">69.0%</div>
-          <div id="kpiLongDetail" class="text-xs text-slate-300 tabular-nums">平均獲利 <span class="text-rose-400 font-semibold">+2.8%</span> / 平均虧損 <span class="text-emerald-400 font-semibold">-1.4%</span></div>
-        </div>
-
-        <!-- Short KPI -->
-        <div class="rounded-xl bg-slate-950/60 border border-emerald-500/20 p-4 space-y-1.5">
-          <div class="text-xs font-medium text-slate-400">做空勝率估算 (Short)</div>
-          <div id="kpiShortWin" class="text-3xl font-bold text-emerald-500 tabular-nums">31.0%</div>
-          <div id="kpiShortDetail" class="text-xs text-slate-300">期望值評估：<span class="text-emerald-400 font-semibold">負期望值，不建議逆勢摸頭</span></div>
-        </div>
-
-        <!-- Sample Size KPI -->
-        <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-400">歷史相似狀態樣本數</span>
-            <span id="sampleReliability" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">統計顯著性：高</span>
-          </div>
-          <div id="kpiSamples" class="text-3xl font-bold text-white tabular-nums">42 次</div>
-          <div class="text-xs text-slate-400">過去 3 年 (725 交易日) 條件回測統計</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. 5 Core Indicator Cards -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-      <!-- Card 1: Foreign Spot 5D -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-400">外資現貨 5 日累計</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">權重 40%</span>
-        </div>
-        <div>
-          <div id="cardSpotVal" class="text-2xl font-bold text-rose-400 tabular-nums">+460 億</div>
-          <div id="cardSpotSub" class="text-xs text-slate-400 mt-1">現貨主導波段方向</div>
-        </div>
-        <div>
-          <span id="cardSpotBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">偏多買超</span>
-        </div>
-      </div>
-
-      <!-- Card 2: Real Net Short -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-400">真實淨空差</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">權重 30%</span>
-        </div>
-        <div>
-          <div id="cardDiffVal" class="text-2xl font-bold text-white tabular-nums">4,912 口</div>
-          <div id="cardDiffSub" class="text-[11px] text-slate-400 mt-1 tabular-nums">外資空 104,678 − 投信多 99,766</div>
-        </div>
-        <div class="space-y-1.5">
-          <div class="flex justify-between text-[10px] text-slate-400">
-            <span>距 18,000 警戒線</span>
-            <span id="cardDiffPct" class="tabular-nums">27%</span>
-          </div>
-          <div class="w-full h-2 rounded-full bg-slate-950 overflow-hidden">
-            <div id="cardDiffBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 27%;"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Card 3: Spread -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-400">期現貨正逆價差</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">權重 15%</span>
-        </div>
-        <div>
-          <div id="cardSpreadVal" class="text-2xl font-bold text-amber-400 tabular-nums">+371 點</div>
-          <div class="text-xs text-slate-400 mt-1">辨識套利空單雜訊</div>
-        </div>
-        <div>
-          <span id="cardSpreadBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">正價差擴大・疑含套利盤</span>
-        </div>
-      </div>
-
-      <!-- Card 4: Options -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-400">外資選擇權結構</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">權重 15%</span>
-        </div>
-        <div>
-          <div id="cardOpVal" class="text-xl font-bold text-rose-400">偏多背書</div>
-          <div id="cardOpSub" class="text-xs text-slate-400 mt-1">買權淨多 / 賣權淨空</div>
-        </div>
-        <div>
-          <span id="cardOpBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">未見恐慌押跌</span>
-        </div>
-      </div>
-
-      <!-- Card 5: Kill Switch -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-400">硬性風控認錯線</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">一票否決</span>
-        </div>
-        <div>
-          <div id="cardCloseVal" class="text-2xl font-bold text-white tabular-nums">39,120</div>
-          <div id="cardCloseSub" class="text-xs text-slate-400 mt-1 tabular-nums">防守線 38,244 (<span class="text-rose-400">+2.29%</span>)</div>
-        </div>
-        <div>
-          <span id="cardCloseBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">結構守穩</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. Interactive Charts -->
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Chart 1: Mirror Position & Real Net Short -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-sm sm:text-base font-bold text-white">外資淨空單 vs 投信淨多單（鏡像對作）</h3>
-            <p class="text-xs text-slate-400">近 20 交易日趨勢・虛線為真實淨空差 18,000 口警戒線</p>
-          </div>
-        </div>
-        <div class="relative h-64 sm:h-72 w-full">
-          <canvas id="mirrorChart"></canvas>
-        </div>
-      </div>
-
-      <!-- Chart 2: Foreign Spot 5D Cumulative -->
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-sm sm:text-base font-bold text-white">外資現貨 5 日累計買賣超 (億元)</h3>
-            <p class="text-xs text-slate-400">紅柱代表買超偏多・綠柱代表賣超提防反轉</p>
-          </div>
-        </div>
-        <div class="relative h-64 sm:h-72 w-full">
-          <canvas id="spotChart"></canvas>
-        </div>
-      </div>
-    </section>
-
-    <!-- 5. Footer / Risk Rules Summary -->
-    <footer class="rounded-2xl bg-slate-900/70 border border-slate-800 p-5 space-y-3">
-      <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">交易執行紀律與核心檢核清單</h4>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-300 leading-relaxed">
-        <div class="flex items-start gap-2.5">
-          <span class="w-5 h-5 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold shrink-0">1</span>
-          <p><strong class="text-white">現貨優先原則：</strong>外資期貨空單高不代表崩盤，真正決定大跌或大漲的是外資近 5 日現貨流向；空單高＋現貨大賣才是真看空。</p>
-        </div>
-        <div class="flex items-start gap-2.5">
-          <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold shrink-0">2</span>
-          <p><strong class="text-white">18,000 口警戒線：</strong>每日 15:00 後追蹤「外資淨空單 − 投信淨多單」。一旦突破 18,000 口，代表剔除 ETF 對作後空方力道異常擴大。</p>
-        </div>
-        <div class="flex items-start gap-2.5">
-          <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold shrink-0">3</span>
-          <p><strong class="text-white">結算日驗證套利盤：</strong>每月第三個週三結算前後，若外資空單明顯縮小，即可驗證前期空單多屬正價差套利盤。</p>
-        </div>
-      </div>
-    </footer>
-  </div>
-
-  <!-- Python Script Modal -->
-  <div id="pyModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-        <div>
-          <h3 class="text-base font-bold text-white">Python 盤後自動抓取與回測腳本 (FinMind + Pandas)</h3>
-          <p class="text-xs text-slate-400">可搭配 GitHub Actions 設定每週一至五 15:45 自動執行並產出最新 JSON/HTML</p>
-        </div>
-        <button id="closePyModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">✕</button>
-      </div>
-      <div class="p-5 overflow-y-auto flex-1 bg-slate-950">
-<pre id="pythonCodeBlock" class="text-xs text-sky-300 font-mono leading-relaxed whitespace-pre-wrap">import pandas as pd
-import numpy as np
-from FinMind.data import DataLoader
-from datetime import datetime, timedelta
-
-# 1. 初始化 FinMind (可填入免費申請的 API Token 提高額度)
-dl = DataLoader()
-# dl.login_by_token(api_token="YOUR_TOKEN")
-
-end_date = datetime.now().strftime("%Y-%m-%d")
-start_date = (datetime.now() - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
-
-print(f"正在抓取 {start_date} 至 {end_date} 之台指期與外資籌碼資料...")
-
-# 2. 抓取三大法人現貨買賣超 (TWSE)
-spot_df = dl.taiwan_stock_institutional_investors_total(
-    start_date=start_date, end_date=end_date
-)
-foreign_spot = spot_df[spot_df["name"] == "Foreign_Investor"].copy()
-foreign_spot["net_buy_billion"] = (foreign_spot["buy"] - foreign_spot["sell"]) / 1e8
-foreign_spot["spot_5d"] = foreign_spot["net_buy_billion"].rolling(5).sum()
-
-# 3. 抓取台指期三大法人未平倉 (TAIFEX)
-fut_df = dl.taiwan_futures_institutional_investors(
-    futures_id="TX", start_date=start_date, end_date=end_date
-)
-f_fut = fut_df[fut_df["institutional_investors"] == "外資"].set_index("date")
-t_fut = fut_df[fut_df["institutional_investors"] == "投信"].set_index("date")
-
-# 計算「真實淨空差 = 外資淨空單 - 投信淨多單」
-df = pd.DataFrame(index=f_fut.index)
-df["foreign_net_short"] = -f_fut["open_interest_net"]  # 轉正數代表淨空單口數
-df["trust_net_long"] = t_fut["open_interest_net"]
-df["real_net_short"] = df["foreign_net_short"] - df["trust_net_long"]
-df = df.join(foreign_spot.set_index("date")[["spot_5d"]], how="inner")
-
-# 4. 抓取加權指數計算未來 10 日報酬率 (條件勝率回測)
-taiex = dl.taiwan_stock_daily(stock_id="TAIEX", start_date=start_date, end_date=end_date)
-taiex = taiex.set_index("date")[["close"]]
-taiex["fwd_10d_ret"] = taiex["close"].shift(-10) / taiex["close"] - 1
-df = df.join(taiex, how="inner")
-
-# 5. 狀態分箱 (State Bucketing)
-def classify_state(row):
-    if row["real_net_short"] >= 18000 and row["spot_5d"] < 0:
-        return "E_高危空方"
-    elif row["spot_5d"] > 0 and row["real_net_short"] < 10000:
-        return "A_黃金偏多"
-    elif row["spot_5d"] > 0:
-        return "B_高檔震盪"
-    else:
-        return "C_警戒背離"
-
-df["state"] = df.apply(classify_state, axis=1)
-latest = df.iloc[-1]
-hist_same = df[df["state"] == latest["state"]].dropna(subset=["fwd_10d_ret"])
-
-long_win_rate = (hist_same["fwd_10d_ret"] > 0).mean() * 100
-print(f"最新日期: {df.index[-1]} | 狀態: {latest['state']}")
-print(f"外資5日現貨: {latest['spot_5d']:.1f} 億 | 真實淨空差: {latest['real_net_short']:.0f} 口")
-print(f"歷史樣本數: {len(hist_same)} 次 | 未來10日做多勝率: {long_win_rate:.1f}%")</pre>
-      </div>
-      <div class="px-5 py-3.5 border-t border-slate-800 flex justify-end gap-2.5 bg-slate-900">
-        <button id="copyPyBtn" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition cursor-pointer">
-          複製 Python 程式碼
-        </button>
+      <div class="flex items-center gap-2 bg-gray-900/80 px-3 py-2 rounded-lg border border-gray-800">
+        <label for="defenseInput" class="text-xs text-gray-400 whitespace-nowrap">自訂防守認錯線：</label>
+        <input id="defenseInput" type="number" step="10" class="w-24 bg-gray-800 border border-gray-700 rounded px-2 py-1 text-sm text-white text-right focus:outline-none focus:border-blue-500" />
+        <span id="defenseStatus" class="text-xs font-semibold px-2 py-0.5 rounded">--</span>
       </div>
     </div>
+
+    <!-- Core Metrics Grid -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+      <div class="card p-4">
+        <div class="text-xs text-gray-400">加權指數 (TAIEX)</div>
+        <div id="taiexClose" class="text-xl md:text-2xl font-bold text-white mt-1">--</div>
+        <div class="text-xs text-gray-500 mt-1">最新收盤點位</div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs text-gray-400">外資現貨 5 日累計</div>
+        <div id="spot5d" class="text-xl md:text-2xl font-bold mt-1">--</div>
+        <div class="text-xs text-gray-400 mt-1">單日：<span id="spot1d">--</span></div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs text-gray-400">真實淨空差 (外資空−投信多)</div>
+        <div id="realNetShort" class="text-xl md:text-2xl font-bold mt-1">--</div>
+        <div id="shortZoneBadge" class="text-xs mt-1">--</div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs text-gray-400">期貨未平倉對照</div>
+        <div class="text-sm font-semibold text-gray-200 mt-1.5">外資：<span id="foreignOi">--</span> 口</div>
+        <div class="text-sm font-semibold text-gray-200 mt-0.5">投信：<span id="trustOi">--</span> 口</div>
+      </div>
+    </div>
+
+    <!-- Backtest Win Rate Engine -->
+    <div class="card p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base md:text-lg font-bold text-white">歷史相似籌碼條件回測 (近 3 年)</h2>
+          <p class="text-xs text-gray-400 mt-0.5">撈取過去符合相同「現貨 5 日方向 ＋ 真實淨空差區間」的歷史交易日統計</p>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="btn5d" onclick="setHorizon('5d')" class="px-3 py-1 text-xs font-medium rounded-md tab-inactive transition">未來 5 日</button>
+          <button id="btn10d" onclick="setHorizon('10d')" class="px-3 py-1 text-xs font-medium rounded-md tab-active transition">未來 10 日</button>
+          <button id="btn20d" onclick="setHorizon('20d')" class="px-3 py-1 text-xs font-medium rounded-md tab-inactive transition">未來 20 日</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Long Win Rate -->
+        <div class="bg-gray-900/70 border border-gray-800 rounded-lg p-4">
+          <div class="flex justify-between items-baseline">
+            <span class="text-sm font-medium text-emerald-400">做多勝率估算</span>
+            <span id="longWinRate" class="text-3xl font-extrabold text-emerald-400">--%</span>
+          </div>
+          <div class="w-full bg-gray-800 rounded-full h-2.5 mt-3 overflow-hidden">
+            <div id="longBar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 50%"></div>
+          </div>
+          <div class="flex justify-between text-xs text-gray-400 mt-3">
+            <span>歷史上漲平均獲利：<strong id="avgWin" class="text-emerald-300">--%</strong></span>
+            <span>符合樣本數：<strong id="sampleCount" class="text-gray-200">--</strong> 次</span>
+          </div>
+        </div>
+
+        <!-- Short Win Rate -->
+        <div class="bg-gray-900/70 border border-gray-800 rounded-lg p-4">
+          <div class="flex justify-between items-baseline">
+            <span class="text-sm font-medium text-rose-400">做空勝率估算</span>
+            <span id="shortWinRate" class="text-3xl font-extrabold text-rose-400">--%</span>
+          </div>
+          <div class="w-full bg-gray-800 rounded-full h-2.5 mt-3 overflow-hidden">
+            <div id="shortBar" class="bg-rose-500 h-2.5 rounded-full transition-all duration-500" style="width: 50%"></div>
+          </div>
+          <div class="flex justify-between text-xs text-gray-400 mt-3">
+            <span>歷史下跌平均幅度：<strong id="avgLoss" class="text-rose-300">--%</strong></span>
+            <span id="sampleWarning" class="text-gray-400">--</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Rules -->
+    <div class="card p-4 text-xs text-gray-400 space-y-1.5">
+      <div class="font-semibold text-gray-300">核心風控紀律提醒：</div>
+      <p>• <strong>真實淨空差警戒線</strong>：小於 10,000 口為安全區（多為 ETF 對作盤）；10,000～18,000 口為警戒區；<strong>突破 18,000 口</strong>進入歷史大跌高風險區。</p>
+      <p>• <strong>認錯安全網</strong>：上方「自訂防守認錯線」會自動儲存在你的瀏覽器中。一旦收盤跌破防守位，無論籌碼多好看，系統皆強制降級為停損／觀望。</p>
+    </div>
+
   </div>
 
-  <!-- Application Logic -->
   <script>
-    // Default 2026/12/22 Baseline State
-    const BASELINE = {
-      spot5d: 460,
-      foreignShort: 104678,
-      trustLong: 99766,
-      spread: 371,
-      op: 'bullish',
-      close: 39120,
-      killSwitch: 38244
-    };
+    let globalData = null;
+    let currentHorizon = '10d';
 
-    let currentState = { ...BASELINE };
-    let currentHorizon = '10'; // '5', '10', '20'
-
-    // Historical Backtest Buckets (3 Years / 725 Trading Days)
-    const BACKTEST_DB = {
-      A: {
-        name: '狀態 A（現貨5日買超 + 真實淨空差 < 10,000 + 選擇權偏多）',
-        samples: 42,
-        reliability: { text: '統計顯著性：高', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-        horizons: {
-          '5':  { longWin: 64.3, avgGain: '+1.9%', avgLoss: '-1.1%', shortEval: '負期望值，短線空方勝算低' },
-          '10': { longWin: 69.0, avgGain: '+2.8%', avgLoss: '-1.4%', shortEval: '負期望值，不建議逆勢摸頭' },
-          '20': { longWin: 73.8, avgGain: '+4.6%', avgLoss: '-2.1%', shortEval: '顯著負期望值，順勢偏多為佳' }
-        }
-      },
-      B: {
-        name: '狀態 B（現貨5日買超 + 真實淨空差 10,000~18,000 警戒區）',
-        samples: 23,
-        reliability: { text: '統計顯著性：中', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-        horizons: {
-          '5':  { longWin: 52.2, avgGain: '+1.5%', avgLoss: '-1.4%', shortEval: '多空拉鋸，建議縮小倉位' },
-          '10': { longWin: 56.5, avgGain: '+2.3%', avgLoss: '-1.9%', shortEval: '震盪偏多，留意高檔獲利了結' },
-          '20': { longWin: 60.9, avgGain: '+3.5%', avgLoss: '-2.6%', shortEval: '偏多但波動加大，嚴守防守線' }
-        }
-      },
-      C: {
-        name: '狀態 C（現貨轉賣超 + 真實淨空差 < 10,000 籌碼背離）',
-        samples: 34,
-        reliability: { text: '統計顯著性：高', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-        horizons: {
-          '5':  { longWin: 41.2, avgGain: '+1.2%', avgLoss: '-1.8%', shortEval: '短線偏弱，反彈易遇壓' },
-          '10': { longWin: 44.0, avgGain: '+1.9%', avgLoss: '-2.5%', shortEval: '偏空震盪，做多勝率低於五成' },
-          '20': { longWin: 47.1, avgGain: '+2.9%', avgLoss: '-3.4%', shortEval: '中性偏弱，等待現貨重新轉買' }
-        }
-      },
-      D: {
-        name: '狀態 D（現貨賣超 + 真實淨空差 10,000~18,000 空方增壓）',
-        samples: 20,
-        reliability: { text: '統計顯著性：中', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-        horizons: {
-          '5':  { longWin: 35.0, avgGain: '+1.1%', avgLoss: '-2.3%', shortEval: '正期望值，順勢偏空操作' },
-          '10': { longWin: 30.0, avgGain: '+1.6%', avgLoss: '-3.6%', shortEval: '正期望值，空方動能佔優' },
-          '20': { longWin: 35.0, avgGain: '+2.4%', avgLoss: '-4.8%', shortEval: '波段修正風險高，嚴禁攤平' }
-        }
-      },
-      E: {
-        name: '狀態 E（現貨大賣 + 真實淨空差 ≥ 18,000 歷史大跌組合）',
-        samples: 11,
-        reliability: { text: '低樣本高風險警示', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
-        horizons: {
-          '5':  { longWin: 27.3, avgGain: '+0.9%', avgLoss: '-3.2%', shortEval: '高勝率空方象限，避開接刀' },
-          '10': { longWin: 18.2, avgGain: '+1.2%', avgLoss: '-5.4%', shortEval: '極高空方期望值，歷史多見急殺' },
-          '20': { longWin: 18.2, avgGain: '+1.8%', avgLoss: '-8.9%', shortEval: '波段崩跌高危區，防禦優先' }
-        }
-      },
-      F: {
-        name: '狀態 F（現貨買超護盤 + 真實淨空差 ≥ 18,000 極端軋空/避險）',
-        samples: 9,
-        reliability: { text: '低樣本警示', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-        horizons: {
-          '5':  { longWin: 44.4, avgGain: '+1.8%', avgLoss: '-2.1%', shortEval: '極端對作盤，波動劇烈宜觀望' },
-          '10': { longWin: 45.0, avgGain: '+2.6%', avgLoss: '-2.9%', shortEval: '方向未明，等待現貨或空單表態' },
-          '20': { longWin: 55.6, avgGain: '+4.1%', avgLoss: '-3.8%', shortEval: '易出現大行情，以防守線為準' }
-        }
-      }
-    };
-
-    // Helper: Format numbers
-    const fmt = (n) => Math.round(n).toLocaleString('zh-TW');
-    const fmtSign = (n) => (n > 0 ? `+${fmt(n)}` : fmt(n));
-
-    // Show custom toast
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toastMsg').textContent = msg;
-      toast.classList.remove('hidden');
-      setTimeout(() => {
-        toast.classList.remove('translate-y-4', 'opacity-0');
-      }, 10);
-      setTimeout(() => {
-        toast.classList.add('translate-y-4', 'opacity-0');
-        setTimeout(() => toast.classList.add('hidden'), 300);
-      }, 2400);
+    function fmtNum(num, digits = 0) {
+      return Number(num).toLocaleString('zh-TW', { minimumFractionDigits: digits, maximumFractionDigits: digits });
     }
 
-    // Core Calculation & UI Update
-    function updateDashboard() {
-      const { spot5d, foreignShort, trustLong, spread, op, close, killSwitch } = currentState;
-      const realDiff = foreignShort - trustLong;
-      const isBroken = close < killSwitch;
-      const distPct = ((close - killSwitch) / killSwitch * 100).toFixed(2);
+    async function loadData() {
+      try {
+        // 加上時間戳避免瀏覽器快取舊資料
+        const res = await fetch(`./data.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error('無法讀取 data.json');
+        globalData = await res.json();
+        renderDashboard();
+      } catch (err) {
+        document.getElementById('signalTitle').textContent = '資料讀取失敗';
+        document.getElementById('signalDesc').textContent = '請確認 GitHub 專案根目錄已產出 data.json (' + err.message + ')';
+      }
+    }
 
-      // 1. Determine Historical Bucket
-      let bucketKey = 'A';
-      if (realDiff >= 18000 && spot5d < 0) bucketKey = 'E';
-      else if (realDiff >= 18000 && spot5d >= 0) bucketKey = 'F';
-      else if (spot5d > 0 && realDiff < 10000) bucketKey = (op === 'bearish') ? 'B' : 'A';
-      else if (spot5d > 0 && realDiff >= 10000) bucketKey = 'B';
-      else if (spot5d <= 0 && realDiff < 10000) bucketKey = 'C';
-      else bucketKey = 'D';
+    function renderDashboard() {
+      if (!globalData) return;
+      const d = globalData;
 
-      const bucket = BACKTEST_DB[bucketKey];
-      const hData = bucket.horizons[currentHorizon];
-      const longWin = hData.longWin;
-      const shortWin = +(100 - longWin).toFixed(1);
+      document.getElementById('dataDate').textContent = d.data_date;
+      document.getElementById('updatedAt').textContent = d.updated_at + ' (UTC)';
+      document.getElementById('taiexClose').textContent = fmtNum(d.taiex_close, 2);
 
-      // 2. Compute Composite Score (0 - 100)
-      let score = 50;
-      score += Math.max(-25, Math.min(25, spot5d / 20)); // Spot weight
-      if (realDiff < 10000) score += 12;
-      else if (realDiff < 18000) score -= 5;
-      else score -= 22;
-      if (spread > 150) score += 5; // Arbitrage discount reduces short fear
-      if (op === 'bullish') score += 8;
-      else if (op === 'bearish') score -= 10;
-      score = Math.max(5, Math.min(95, Math.round(score)));
+      // 現貨
+      const spot5El = document.getElementById('spot5d');
+      spot5El.textContent = (d.foreign_spot_5d >= 0 ? '+' : '') + fmtNum(d.foreign_spot_5d, 1) + ' 億';
+      spot5El.className = `text-xl md:text-2xl font-bold mt-1 ${d.foreign_spot_5d >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
-      // 3. Update Verdict Banner & Kill Switch
-      const banner = document.getElementById('verdictBanner');
-      const vTitle = document.getElementById('verdictTitle');
-      const vScore = document.getElementById('verdictScoreBadge');
-      const ksDot = document.getElementById('killSwitchDot');
-      const ksText = document.getElementById('killSwitchText');
+      const spot1El = document.getElementById('spot1d');
+      spot1El.textContent = (d.foreign_spot_1d >= 0 ? '+' : '') + fmtNum(d.foreign_spot_1d, 1) + ' 億';
+      spot1El.className = d.foreign_spot_1d >= 0 ? 'text-emerald-400 font-medium' : 'text-rose-400 font-medium';
 
-      if (isBroken) {
-        banner.className = 'rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-500/50 shadow-lg transition-all duration-300';
-        vTitle.className = 'text-2xl sm:text-3xl font-bold text-emerald-400';
-        vTitle.textContent = '跌破防守線・強制觀望 / 停損';
-        vScore.className = 'text-sm font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 tabular-nums';
-        vScore.textContent = `風控觸發 (原評分 ${score})`;
-        ksDot.className = 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.9)] animate-ping';
-        ksText.innerHTML = `關鍵防守位 38,244 點：<span class="text-emerald-400">已跌破 (${distPct}%)</span>`;
-      } else if (score >= 60) {
-        banner.className = 'rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-rose-950/50 via-slate-900 to-slate-900 border border-rose-500/30 shadow-lg transition-all duration-300';
-        vTitle.className = 'text-2xl sm:text-3xl font-bold text-rose-400';
-        vTitle.textContent = '偏多看待・拉回找買點';
-        vScore.className = 'text-sm font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 tabular-nums';
-        vScore.textContent = `綜合評分：${score} / 100`;
-        ksDot.className = 'w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]';
-        ksText.textContent = `關鍵防守位 38,244 點：守穩 (+${distPct}%)`;
-      } else if (score >= 45) {
-        banner.className = 'rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 border border-amber-500/30 shadow-lg transition-all duration-300';
-        vTitle.className = 'text-2xl sm:text-3xl font-bold text-amber-400';
-        vTitle.textContent = '中性震盪・縮小倉位觀望';
-        vScore.className = 'text-sm font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 tabular-nums';
-        vScore.textContent = `綜合評分：${score} / 100`;
-        ksDot.className = 'w-3 h-3 rounded-full bg-amber-400';
-        ksText.textContent = `關鍵防守位 38,244 點：守穩 (+${distPct}%)`;
+      // 真實淨空差
+      const rnsEl = document.getElementById('realNetShort');
+      rnsEl.textContent = fmtNum(d.real_net_short) + ' 口';
+      const badgeEl = document.getElementById('shortZoneBadge');
+      if (d.short_zone === 'safe') {
+        rnsEl.className = 'text-xl md:text-2xl font-bold mt-1 text-emerald-400';
+        badgeEl.innerHTML = '<span class="text-emerald-400">● 安全區 (&lt; 10,000 口)</span>';
+      } else if (d.short_zone === 'warning') {
+        rnsEl.className = 'text-xl md:text-2xl font-bold mt-1 text-amber-400';
+        badgeEl.innerHTML = '<span class="text-amber-400">▲ 警戒區 (10,000 ~ 18,000 口)</span>';
       } else {
-        banner.className = 'rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-emerald-950/50 via-slate-900 to-slate-900 border border-emerald-500/30 shadow-lg transition-all duration-300';
-        vTitle.className = 'text-2xl sm:text-3xl font-bold text-emerald-400';
-        vTitle.textContent = '偏空警戒・反彈偏空或避險';
-        vScore.className = 'text-sm font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 tabular-nums';
-        vScore.textContent = `綜合評分：${score} / 100`;
-        ksDot.className = 'w-3 h-3 rounded-full bg-amber-400';
-        ksText.textContent = `關鍵防守位 38,244 點：尚守穩 (+${distPct}%)`;
+        rnsEl.className = 'text-xl md:text-2xl font-bold mt-1 text-rose-500';
+        badgeEl.innerHTML = '<span class="text-rose-500">⚠ 危險區 (&gt; 18,000 口)</span>';
       }
 
-      // 4. Update Win-Rate Engine
-      document.getElementById('bucketDesc').innerHTML = `當前符合狀態：<span class="text-sky-400 font-semibold">${bucket.name}</span>`;
-      document.getElementById('barLongPct').textContent = `${longWin.toFixed(1)}%`;
-      document.getElementById('barShortPct').textContent = `${shortWin.toFixed(1)}%`;
-      document.getElementById('barLongFill').style.width = `${longWin}%`;
-      document.getElementById('barShortFill').style.width = `${shortWin}%`;
+      // 期貨未平倉
+      document.getElementById('foreignOi').textContent = (d.foreign_tx_oi >= 0 ? '+' : '') + fmtNum(d.foreign_tx_oi);
+      document.getElementById('trustOi').textContent = (d.trust_tx_oi >= 0 ? '+' : '') + fmtNum(d.trust_tx_oi);
 
-      document.getElementById('kpiLongWin').textContent = `${longWin.toFixed(1)}%`;
-      document.getElementById('kpiLongDetail').innerHTML = `平均獲利 <span class="text-rose-400 font-semibold">${hData.avgGain}</span> / 平均虧損 <span class="text-emerald-400 font-semibold">${hData.avgLoss}</span>`;
-      document.getElementById('kpiShortWin').textContent = `${shortWin.toFixed(1)}%`;
-      document.getElementById('kpiShortDetail').innerHTML = `期望值評估：<span class="text-emerald-400 font-semibold">${hData.shortEval}</span>`;
-      document.getElementById('kpiSamples').textContent = `${bucket.samples} 次`;
-      const relBadge = document.getElementById('sampleReliability');
-      relBadge.textContent = bucket.reliability.text;
-      relBadge.className = `px-2 py-0.5 rounded-md text-[11px] font-semibold border ${bucket.reliability.cls}`;
+      // 初始化防守線 (從 localStorage 讀取，預設為收盤價往下 3%)
+      const defenseInput = document.getElementById('defenseInput');
+      const savedDefense = localStorage.getItem('txflow_defense_line');
+      if (!defenseInput.value) {
+        defenseInput.value = savedDefense ? savedDefense : Math.round((d.taiex_close * 0.97) / 10) * 10;
+      }
+      updateSignalAndDefense();
+      renderBacktest();
+    }
 
-      // 5. Update 5 Core Indicator Cards
-      // Card 1: Spot
-      const cSpotVal = document.getElementById('cardSpotVal');
-      const cSpotBadge = document.getElementById('cardSpotBadge');
-      cSpotVal.textContent = `${fmtSign(spot5d)} 億`;
-      cSpotVal.className = `text-2xl font-bold tabular-nums ${spot5d >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
-      cSpotBadge.textContent = spot5d >= 0 ? '偏多買超' : '賣超提防倒貨';
-      cSpotBadge.className = `inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${spot5d >= 0 ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'}`;
+    function updateSignalAndDefense() {
+      if (!globalData) return;
+      const d = globalData;
+      const defenseVal = parseFloat(document.getElementById('defenseInput').value) || 0;
+      localStorage.setItem('txflow_defense_line', defenseVal);
 
-      // Card 2: Real Net Short
-      document.getElementById('cardDiffVal').textContent = `${fmt(realDiff)} 口`;
-      document.getElementById('cardDiffSub').textContent = `外資空 ${fmt(foreignShort)} − 投信多 ${fmt(trustLong)}`;
-      const diffPct = Math.max(0, Math.min(100, Math.round((realDiff / 18000) * 100)));
-      document.getElementById('cardDiffPct').textContent = `${diffPct}%`;
-      const diffBar = document.getElementById('cardDiffBar');
-      diffBar.style.width = `${diffPct}%`;
-      if (realDiff >= 18000) diffBar.className = 'h-full bg-rose-500 transition-all duration-300';
-      else if (realDiff >= 10000) diffBar.className = 'h-full bg-amber-400 transition-all duration-300';
-      else diffBar.className = 'h-full bg-emerald-400 transition-all duration-300';
-
-      // Card 3: Spread
-      const cSpreadVal = document.getElementById('cardSpreadVal');
-      const cSpreadBadge = document.getElementById('cardSpreadBadge');
-      cSpreadVal.textContent = `${fmtSign(spread)} 點`;
-      if (spread > 150) {
-        cSpreadVal.className = 'text-2xl font-bold text-amber-400 tabular-nums';
-        cSpreadBadge.textContent = '正價差擴大・疑含套利盤';
-        cSpreadBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
-      } else if (spread < -50) {
-        cSpreadVal.className = 'text-2xl font-bold text-emerald-400 tabular-nums';
-        cSpreadBadge.textContent = '逆價差・避險情緒升溫';
-        cSpreadBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      const defStatus = document.getElementById('defenseStatus');
+      const broken = d.taiex_close < defenseVal;
+      if (broken) {
+        defStatus.textContent = '已跌破';
+        defStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-rose-500/20 text-rose-400';
       } else {
-        cSpreadVal.className = 'text-2xl font-bold text-slate-200 tabular-nums';
-        cSpreadBadge.textContent = '價差正常區間';
-        cSpreadBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700';
+        defStatus.textContent = '守穩';
+        defStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400';
       }
 
-      // Card 4: Options
-      const cOpVal = document.getElementById('cardOpVal');
-      const cOpSub = document.getElementById('cardOpSub');
-      const cOpBadge = document.getElementById('cardOpBadge');
-      if (op === 'bullish') {
-        cOpVal.textContent = '偏多背書';
-        cOpVal.className = 'text-xl font-bold text-rose-400';
-        cOpSub.textContent = '買權淨多 / 賣權淨空';
-        cOpBadge.textContent = '未見恐慌押跌';
-        cOpBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30';
-      } else if (op === 'neutral') {
-        cOpVal.textContent = '中性互抵';
-        cOpVal.className = 'text-xl font-bold text-amber-400';
-        cOpSub.textContent = '雙邊佈局方向不明';
-        cOpBadge.textContent = '區間震盪看待';
-        cOpBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      const titleEl = document.getElementById('signalTitle');
+      const descEl = document.getElementById('signalDesc');
+
+      if (broken) {
+        titleEl.textContent = '⚠ 觸發防守認錯線：建議停損／觀望';
+        titleEl.className = 'text-lg md:text-xl font-bold mt-0.5 text-rose-400';
+        descEl.textContent = `收盤價 (${fmtNum(d.taiex_close)}) 已跌破自訂防守位 (${fmtNum(defenseVal)})，依風控紀律強制降級做多訊號。`;
+      } else if (d.short_zone === 'danger') {
+        titleEl.textContent = '🔴 真實空方壓力超標：偏空／嚴控風險';
+        titleEl.className = 'text-lg md:text-xl font-bold mt-0.5 text-rose-400';
+        descEl.textContent = '外資減投信淨空差已突破 18,000 口歷史警戒線，須提防波段大幅回檔。';
+      } else if (d.foreign_spot_5d > 0 && d.short_zone === 'safe') {
+        titleEl.textContent = '🟢 籌碼偏多格局：拉回找買點';
+        titleEl.className = 'text-lg md:text-xl font-bold mt-0.5 text-emerald-400';
+        descEl.textContent = '外資近 5 日現貨買超，且期貨真實淨空差位於安全區，空單多屬避險或 ETF 對作盤。';
+      } else if (d.foreign_spot_5d <= 0) {
+        titleEl.textContent = '🟡 外資現貨轉賣：保守震盪看待';
+        titleEl.className = 'text-lg md:text-xl font-bold mt-0.5 text-amber-400';
+        descEl.textContent = '外資近 5 日現貨呈現賣超，追高風險增加，建議等待現貨買盤回流。';
       } else {
-        cOpVal.textContent = '偏空避險';
-        cOpVal.className = 'text-xl font-bold text-emerald-400';
-        cOpSub.textContent = '賣權淨買大增';
-        cOpBadge.textContent = '真金白銀押跌';
-        cOpBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        titleEl.textContent = '🟡 籌碼中性偏多：留意空單警戒區';
+        titleEl.className = 'text-lg md:text-xl font-bold mt-0.5 text-amber-400';
+        descEl.textContent = '現貨雖偏多，但真實淨空差已進入 10,000～18,000 口警戒區，建議減碼因應。';
       }
-
-      // Card 5: Close vs Kill Switch
-      document.getElementById('cardCloseVal').textContent = fmt(close);
-      document.getElementById('cardCloseSub').innerHTML = `防守線 38,244 (<span class="${isBroken ? 'text-emerald-400' : 'text-rose-400'}">${distPct >= 0 ? '+' : ''}${distPct}%</span>)`;
-      const cCloseBadge = document.getElementById('cardCloseBadge');
-      cCloseBadge.textContent = isBroken ? '跌破認錯線！' : '結構守穩';
-      cCloseBadge.className = `inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${isBroken ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}`;
-
-      // Show/Hide Sim Active Badge
-      const isModified = Object.keys(BASELINE).some(k => currentState[k] !== BASELINE[k]);
-      document.getElementById('simActiveBadge').classList.toggle('hidden', !isModified);
     }
 
-    // Bind Simulator Inputs
-    function bindSimulator() {
-      const syncSlider = (id, key, labelId, suffix, signed = false) => {
-        const el = document.getElementById(id);
-        el.addEventListener('input', (e) => {
-          const val = Number(e.target.value);
-          currentState[key] = val;
-          document.getElementById(labelId).textContent = `${signed ? fmtSign(val) : fmt(val)} ${suffix}`;
-          updateDashboard();
-        });
-      };
-
-      syncSlider('simSpot', 'spot5d', 'simSpotVal', '億', true);
-      syncSlider('simForeignShort', 'foreignShort', 'simForeignShortVal', '口');
-      syncSlider('simTrustLong', 'trustLong', 'simTrustLongVal', '口');
-      syncSlider('simSpread', 'spread', 'simSpreadVal', '點', true);
-      syncSlider('simClose', 'close', 'simCloseVal', '點');
-
-      document.getElementById('simOp').addEventListener('change', (e) => {
-        currentState.op = e.target.value;
-        const map = { bullish: '偏多', neutral: '中性', bearish: '偏空' };
-        document.getElementById('simOpVal').textContent = map[e.target.value];
-        updateDashboard();
+    function setHorizon(h) {
+      currentHorizon = h;
+      ['5d', '10d', '20d'].forEach(k => {
+        document.getElementById('btn' + k).className = `px-3 py-1 text-xs font-medium rounded-md transition ${k === h ? 'tab-active' : 'tab-inactive'}`;
       });
-
-      document.getElementById('resetSimBtn').addEventListener('click', () => {
-        currentState = { ...BASELINE };
-        document.getElementById('simSpot').value = BASELINE.spot5d;
-        document.getElementById('simSpotVal').textContent = '+460 億';
-        document.getElementById('simForeignShort').value = BASELINE.foreignShort;
-        document.getElementById('simForeignShortVal').textContent = '104,678 口';
-        document.getElementById('simTrustLong').value = BASELINE.trustLong;
-        document.getElementById('simTrustLongVal').textContent = '99,766 口';
-        document.getElementById('simSpread').value = BASELINE.spread;
-        document.getElementById('simSpreadVal').textContent = '+371 點';
-        document.getElementById('simOp').value = BASELINE.op;
-        document.getElementById('simOpVal').textContent = '偏多';
-        document.getElementById('simClose').value = BASELINE.close;
-        document.getElementById('simCloseVal').textContent = '39,120 點';
-        updateDashboard();
-        showToast('已重設為 2026/12/22 盤後基準數據');
-      });
-
-      document.getElementById('toggleSimBtn').addEventListener('click', () => {
-        document.getElementById('simulatorPanel').classList.toggle('hidden');
-      });
+      renderBacktest();
     }
 
-    // Bind Horizon Tabs
-    function bindTabs() {
-      const tabs = document.querySelectorAll('.horizon-tab');
-      tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-          tabs.forEach(t => {
-            t.classList.remove('bg-slate-800', 'text-white', 'shadow');
-            t.classList.add('text-slate-400');
-          });
-          tab.classList.add('bg-slate-800', 'text-white', 'shadow');
-          tab.classList.remove('text-slate-400');
-          currentHorizon = tab.dataset.horizon;
-          updateDashboard();
-        });
-      });
+    function renderBacktest() {
+      if (!globalData || !globalData.backtest) return;
+      const bt = globalData.backtest[currentHorizon];
+      document.getElementById('longWinRate').textContent = bt.long_win_rate.toFixed(1) + '%';
+      document.getElementById('shortWinRate').textContent = bt.short_win_rate.toFixed(1) + '%';
+      document.getElementById('longBar').style.width = bt.long_win_rate + '%';
+      document.getElementById('shortBar').style.width = bt.short_win_rate + '%';
+      document.getElementById('avgWin').textContent = '+' + bt.avg_win_pct.toFixed(2) + '%';
+      document.getElementById('avgLoss').textContent = bt.avg_loss_pct.toFixed(2) + '%';
+      document.getElementById('sampleCount').textContent = bt.samples;
+
+      const warnEl = document.getElementById('sampleWarning');
+      if (bt.samples < 15) {
+        warnEl.textContent = '⚠ 樣本數偏少，僅供參考';
+        warnEl.className = 'text-amber-400';
+      } else {
+        warnEl.textContent = '✓ 統計樣本具參考價值';
+        warnEl.className = 'text-emerald-400';
+      }
     }
 
-    // Bind Python Modal & Clipboard
-    function bindModal() {
-      const modal = document.getElementById('pyModal');
-      document.getElementById('openPyModalBtn').addEventListener('click', () => modal.classList.remove('hidden'));
-      document.getElementById('closePyModalBtn').addEventListener('click', () => modal.classList.add('hidden'));
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.classList.add('hidden');
-      });
-
-      document.getElementById('copyPyBtn').addEventListener('click', () => {
-        const text = document.getElementById('pythonCodeBlock').innerText;
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        try {
-          document.execCommand('copy');
-          showToast('已複製 Python 自動化腳本！');
-        } catch (err) {
-          showToast('複製失敗，請手動選取程式碼');
-        }
-        document.body.removeChild(textarea);
-      });
-    }
-
-    // Initialize Charts
-    function initCharts() {
-      const dates = [
-        '11/25','11/26','11/27','11/30','12/01','12/02','12/03','12/04','12/07','12/08',
-        '12/09','12/10','12/11','12/14','12/15','12/16','12/17','12/18','12/21','12/22'
-      ];
-      const foreignShortData = [
-        95200, 96800, 98100, 102400, 110584, 108200, 105400, 103100, 101500, 99800,
-        97600, 95400, 93800, 91932, 94500, 98200, 101400, 103900, 107488, 104678
-      ];
-      const trustLongData = [
-        88400, 89900, 91200, 95100, 106311, 102400, 99100, 97200, 95800, 94100,
-        92500, 90900, 89500, 88100, 90200, 93800, 96900, 99100, 102386, 99766
-      ];
-      const realDiffData = foreignShortData.map((v, i) => v - trustLongData[i]);
-      const thresholdData = dates.map(() => 18000);
-
-      // Chart 1: Mirror Position & Real Net Short
-      new Chart(document.getElementById('mirrorChart'), {
-        type: 'bar',
-        data: {
-          labels: dates,
-          datasets: [
-            {
-              type: 'line',
-              label: '外資淨空單',
-              data: foreignShortData,
-              borderColor: '#10B981',
-              backgroundColor: 'transparent',
-              borderWidth: 2,
-              pointRadius: 2,
-              tension: 0.3,
-              yAxisID: 'y'
-            },
-            {
-              type: 'line',
-              label: '投信淨多單',
-              data: trustLongData,
-              borderColor: '#EF4444',
-              backgroundColor: 'transparent',
-              borderWidth: 2,
-              pointRadius: 2,
-              tension: 0.3,
-              yAxisID: 'y'
-            },
-            {
-              type: 'line',
-              label: '18,000 警戒線',
-              data: thresholdData,
-              borderColor: 'rgba(239, 68, 68, 0.7)',
-              borderDash: [5, 5],
-              borderWidth: 1.5,
-              pointRadius: 0,
-              yAxisID: 'y1'
-            },
-            {
-              type: 'bar',
-              label: '真實淨空差',
-              data: realDiffData,
-              backgroundColor: 'rgba(56, 189, 248, 0.45)',
-              borderColor: '#38BDF8',
-              borderWidth: 1,
-              borderRadius: 4,
-              yAxisID: 'y1'
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { labels: { color: '#9CA3AF', font: { size: 11 } } }
-          },
-          scales: {
-            x: { ticks: { color: '#6B7280', font: { size: 10 } }, grid: { display: false } },
-            y: {
-              position: 'left',
-              ticks: { color: '#6B7280', font: { size: 10 }, callback: v => (v / 1000) + 'k' },
-              grid: { color: '#1F2937' }
-            },
-            y1: {
-              position: 'right',
-              min: 0,
-              max: 25000,
-              ticks: { color: '#38BDF8', font: { size: 10 }, callback: v => (v / 1000) + 'k' },
-              grid: { drawOnChartArea: false }
-            }
-          }
-        }
-      });
-
-      // Chart 2: Foreign Spot 5D Cumulative
-      const spot5dData = [
-        -240, -310, -480, -920, -1664, -1420, -1180, -890, -640, -410,
-        -280, -190, -120, -50, 85, 210, 340, 520, 618, 460
-      ];
-      new Chart(document.getElementById('spotChart'), {
-        type: 'bar',
-        data: {
-          labels: dates,
-          datasets: [{
-            label: '外資現貨 5 日累計 (億元)',
-            data: spot5dData,
-            backgroundColor: spot5dData.map(v => v >= 0 ? 'rgba(239, 68, 68, 0.75)' : 'rgba(16, 185, 129, 0.75)'),
-            borderColor: spot5dData.map(v => v >= 0 ? '#EF4444' : '#10B981'),
-            borderWidth: 1,
-            borderRadius: 4
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { labels: { color: '#9CA3AF', font: { size: 11 } } }
-          },
-          scales: {
-            x: { ticks: { color: '#6B7280', font: { size: 10 } }, grid: { display: false } },
-            y: {
-              ticks: { color: '#6B7280', font: { size: 10 }, callback: v => v + '億' },
-              grid: { color: '#1F2937' }
-            }
-          }
-        }
-      });
-    }
-
-    // Boot
-    window.addEventListener('DOMContentLoaded', () => {
-      bindSimulator();
-      bindTabs();
-      bindModal();
-      initCharts();
-      updateDashboard();
-    });
+    document.getElementById('defenseInput').addEventListener('input', updateSignalAndDefense);
+    loadData();
   </script>
 </body>
 </html>
