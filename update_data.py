@@ -193,7 +193,6 @@ def fetch_foreign_options_summary(api: DataLoader, target_date: str) -> dict:
         if opt_df is None or opt_df.empty:
             return fallback
 
-        # 篩選 TXO / 台指選擇權（若無此欄則保留全部）
         for col in ["option_id", "futures_id", "contract_id"]:
             if col in opt_df.columns:
                 sub = opt_df[opt_df[col].astype(str).str.contains("TXO", na=False)]
@@ -201,7 +200,6 @@ def fetch_foreign_options_summary(api: DataLoader, target_date: str) -> dict:
                     opt_df = sub
                 break
 
-        # 篩選外資
         inst_col = next((c for c in ["institutional_investors", "name"] if c in opt_df.columns), None)
         if not inst_col:
             return fallback
@@ -209,7 +207,6 @@ def fetch_foreign_options_summary(api: DataLoader, target_date: str) -> dict:
         if opt_df.empty:
             return fallback
 
-        # 找多空未平倉欄位
         long_col = next((c for c in ["long_open_interest_balance_volume", "open_interest_long"] if c in opt_df.columns), None)
         short_col = next((c for c in ["short_open_interest_balance_volume", "open_interest_short"] if c in opt_df.columns), None)
         cp_col = next((c for c in ["call_put", "option_type", "type"] if c in opt_df.columns), None)
@@ -223,7 +220,6 @@ def fetch_foreign_options_summary(api: DataLoader, target_date: str) -> dict:
         call_net = int(day_df[day_df[cp_col].astype(str).str.upper().str.startswith("C")]["net_oi"].sum())
         put_net = int(day_df[day_df[cp_col].astype(str).str.upper().str.startswith("P")]["net_oi"].sum())
 
-        # 簡單直覺方向：Call 淨額正、Put 淨額負（或淨額偏多）偏多；反之偏空
         score = call_net - put_net
         if score > 2000:
             bias, label = "bullish", f"偏多 (Call {call_net:+,} / Put {put_net:+,})"
@@ -243,6 +239,43 @@ def fetch_foreign_options_summary(api: DataLoader, target_date: str) -> dict:
     except Exception as e:
         print("抓取選擇權輔助資料失敗（已安全降級為 N/A）:", e)
         return fallback
+
+def build_scenario_summary(close_price: float, defense_line: float, spot_5d: float, short_zone: str, settlement_countdown: dict, options_helper: dict) -> dict:
+    broken = close_price < defense_line
+    spot_pos = spot_5d > 0
+    level = settlement_countdown.get("window_level", "L0")
+    def_text = f"{defense_line:,.0f}"
+
+    if short_zone == "danger":
+        headline = "偏空防禦／嚴控曝險"
+        badge = "偏空風險"
+        one_liner = "偏空防禦／嚴控曝險（真實淨空差突破 18,000 口，先降曝險）"
+    elif broken and spot_pos and short_zone == "safe":
+        headline = "盤整偏弱／防禦觀望"
+        badge = "衝突盤・先守線"
+        one_liner = f"盤整偏弱／防禦觀望（跌破 {def_text} 但現貨仍買超，不追多也不直接斷定走空）"
+    elif not broken and spot_pos and short_zone == "safe":
+        headline = "偏多震盪／拉回找買點"
+        badge = "偏多對齊"
+        one_liner = f"偏多震盪／拉回找買點（守穩 {def_text} 且籌碼偏多，控管槓桿）"
+    elif not spot_pos:
+        headline = "區間盤整／等待買盤回流"
+        badge = "現貨轉弱"
+        one_liner = "區間盤整／等待買盤回流（外資 5 日現貨未站穩買超）"
+    else:
+        headline = "震盪警戒／逢高減碼"
+        badge = "警戒區"
+        one_liner = "震盪警戒／逢高減碼（真實淨空差在 10,000～18,000 口警戒區）"
+
+    notes = []
+    if level in ("L2", "L3"):
+        notes.append(f"{level} 留意轉倉")
+    if not isinstance(options_helper, dict) or options_helper.get("status") != "ok":
+        notes.append("選擇權 N/A 權重降")
+    if notes:
+        one_liner = f"{one_liner}；{'、'.join(notes)}"
+
+    return {"headline": headline, "badge": badge, "one_liner": one_liner}
 
 def main():
     cfg = load_calendar_config()
@@ -362,7 +395,17 @@ def main():
         signal_title = "🟡 籌碼中性偏多：留意空單警戒區"
         signal_desc = "現貨雖偏多，但真實淨空差已進入 10,000～18,000 口警戒區。"
 
+    scenario = build_scenario_summary(
+        close_price=close_price,
+        defense_line=DEFENSE_LINE,
+        spot_5d=spot_5d,
+        short_zone=short_zone,
+        settlement_countdown=settlement_countdown,
+        options_helper=options_helper
+    )
+
     extra_lines = []
+    extra_lines.append(f"• 未來 5～10 日：{scenario['one_liner']}")
     if alignment["streak_days"] >= 1:
         rollover_tag = "（結算前夕留意轉倉）" if alignment["rollover_note"] else ""
         extra_lines.append(
