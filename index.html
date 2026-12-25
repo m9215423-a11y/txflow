@@ -63,9 +63,13 @@
           <div class="text-xs uppercase tracking-wider text-gray-400">未來 5～10 日情境判讀（盤後籌碼 × 風控規則）</div>
           <div id="scenarioHeadline" class="text-base md:text-lg font-bold text-white mt-0.5">計算中...</div>
         </div>
-        <span id="scenarioBadge" class="inline-flex items-center self-start sm:self-center text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-          --
-        </span>
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <span id="scenarioBadge" class="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            --
+          </span>
+          <span id="scenarioAlignBadge" class="hidden inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full border">
+          </span>
+        </div>
       </div>
       <p id="scenarioSummary" class="text-xs md:text-sm text-gray-300"></p>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
@@ -245,6 +249,7 @@
     function renderScenarioCard(d, defenseVal) {
       const headlineEl = document.getElementById('scenarioHeadline');
       const badgeEl = document.getElementById('scenarioBadge');
+      const alignBadgeEl = document.getElementById('scenarioAlignBadge');
       const summaryEl = document.getElementById('scenarioSummary');
       const condBullEl = document.getElementById('condBull');
       const condRangeEl = document.getElementById('condRange');
@@ -295,9 +300,23 @@
         summary = '真實淨空差已進入 10,000～18,000 口警戒區，未來 5～10 日留意籌碼鬆動與回檔風險。';
       }
 
+      const al = d.dual_investor_alignment;
+      if (alignBadgeEl && al && (al.streak_days || 0) >= 1) {
+        const isBull = String(al.status || '').includes('多');
+        const rollover = al.rollover_note ? ' · 留意轉倉' : '';
+        alignBadgeEl.textContent = `${al.label}${rollover}`;
+        alignBadgeEl.className = isBull
+          ? 'inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+          : 'inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/30';
+        alignBadgeEl.classList.remove('hidden');
+        summary = `${summary}（輔助提示：法人同向啟動，留意後續走勢，不覆蓋防守線）`;
+      } else if (alignBadgeEl) {
+        alignBadgeEl.classList.add('hidden');
+      }
+
       headlineEl.textContent = headline;
       badgeEl.textContent = badge;
-      badgeEl.className = `inline-flex items-center self-start sm:self-center text-xs font-semibold px-2.5 py-1 rounded-full border ${badgeClass}`;
+      badgeEl.className = `inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full border ${badgeClass}`;
       summaryEl.textContent = summary;
 
       const extraNotes = [];
