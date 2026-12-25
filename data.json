@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25 18:33:15",
+  "updated_at": "2026-12-25 18:45:00",
   "data_date": "2026-12-24",
   "taiex_close": 38040.02,
   "foreign_spot_1d": 253.0,
@@ -32,6 +32,14 @@
     "trust_delta": 2252,
     "streak_days": 0,
     "rollover_note": false
+  },
+  "options_helper": {
+    "status": "unavailable",
+    "source_date": null,
+    "bias": "N/A",
+    "label": "N/A（尚未取得或欄位受限）",
+    "call_net_oi": null,
+    "put_net_oi": null
   },
   "backtest": {
     "5d": {
