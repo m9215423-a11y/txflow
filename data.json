@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25 17:53:36",
+  "updated_at": "2026-12-25 18:33:15",
   "data_date": "2026-12-24",
   "taiex_close": 38040.02,
   "foreign_spot_1d": 253.0,
@@ -8,6 +8,31 @@
   "trust_tx_oi": 98617,
   "real_net_short": 867,
   "short_zone": "safe",
+  "calendar_status": {
+    "source": "calendar_config.json",
+    "calendar_year": 2027,
+    "status": "verified",
+    "is_fallback": false,
+    "last_verified": "2026-12-26",
+    "warning": null
+  },
+  "settlement_countdown": {
+    "contract": "TX_202701",
+    "settlement_date": "2027-01-20",
+    "remaining_trading_days": 18,
+    "remaining_calendar_days": 27,
+    "window_level": "L0",
+    "window_label": "常態期",
+    "show_in_telegram": false
+  },
+  "dual_investor_alignment": {
+    "status": "對作／中性",
+    "label": "一般對作／中性",
+    "foreign_delta": -881,
+    "trust_delta": 2252,
+    "streak_days": 0,
+    "rollover_note": false
+  },
   "backtest": {
     "5d": {
       "samples": 264,
