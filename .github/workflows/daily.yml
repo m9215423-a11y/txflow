@@ -2,7 +2,7 @@ name: Daily TX Chip Update
 
 on:
   schedule:
-    - cron: '45 7 * * 1-5'
+    - cron: '0 9 * * 1-5' # 台灣時間 17:00 (UTC+8)
   workflow_dispatch:
 
 permissions:
