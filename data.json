@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-25 19:17:07",
-  "data_date": "2026-12-24",
-  "taiex_close": 38040.02,
-  "foreign_spot_1d": 253.0,
-  "foreign_spot_5d": 912.56,
-  "foreign_tx_oi": -99484,
-  "trust_tx_oi": 98617,
-  "real_net_short": 867,
+  "updated_at": "2026-12-28 08:49:35",
+  "data_date": "2026-12-28",
+  "taiex_close": 37870.34,
+  "foreign_spot_1d": 14.66,
+  "foreign_spot_5d": 719.51,
+  "foreign_tx_oi": -98632,
+  "trust_tx_oi": 98317,
+  "real_net_short": 315,
   "short_zone": "safe",
   "calendar_status": {
     "source": "calendar_config.json",
@@ -19,8 +19,8 @@
   "settlement_countdown": {
     "contract": "TX_202701",
     "settlement_date": "2027-01-20",
-    "remaining_trading_days": 18,
-    "remaining_calendar_days": 27,
+    "remaining_trading_days": 16,
+    "remaining_calendar_days": 23,
     "window_level": "L0",
     "window_label": "常態期",
     "show_in_telegram": false
@@ -28,8 +28,8 @@
   "dual_investor_alignment": {
     "status": "對作／中性",
     "label": "一般對作／中性",
-    "foreign_delta": -881,
-    "trust_delta": 2252,
+    "foreign_delta": 852,
+    "trust_delta": -300,
     "streak_days": 0,
     "rollover_note": false
   },
@@ -47,20 +47,20 @@
       "long_win_rate": 68.2,
       "short_win_rate": 31.8,
       "avg_win_pct": 2.19,
-      "avg_loss_pct": -1.91
+      "avg_loss_pct": -1.9
     },
     "10d": {
-      "samples": 264,
-      "long_win_rate": 76.1,
-      "short_win_rate": 23.9,
+      "samples": 263,
+      "long_win_rate": 76.4,
+      "short_win_rate": 23.6,
       "avg_win_pct": 3.4,
-      "avg_loss_pct": -2.25
+      "avg_loss_pct": -2.24
     },
     "20d": {
-      "samples": 262,
-      "long_win_rate": 82.1,
-      "short_win_rate": 17.9,
-      "avg_win_pct": 5.88,
+      "samples": 261,
+      "long_win_rate": 82.0,
+      "short_win_rate": 18.0,
+      "avg_win_pct": 5.91,
       "avg_loss_pct": -5.3
     }
   }
